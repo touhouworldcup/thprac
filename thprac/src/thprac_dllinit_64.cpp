@@ -24,8 +24,18 @@ void CALLBACK thprac_rundll_inject_helper_internalW(HWND hwnd, HINSTANCE hinst, 
     (void)nCmdShow;
 
     wchar_t* next = nullptr;
-    HANDLE hProcess = (HANDLE)_wcstoui64(lpszCmdLine, &next, 16);
+    DWORD procId = wcstoul(lpszCmdLine, &next, 10);
     uint32_t addr = wcstoul(next + 1, nullptr, 16);
+
+    HANDLE hProcess = OpenProcess(PROCESS_VM_OPERATION | PROCESS_VM_WRITE | PROCESS_CREATE_THREAD, FALSE, procId);
+
+    if (!hProcess) {
+        wchar_t msg[64];
+        int wrote = _snwprintf(msg, 63, L"Failed to open process, running without thprac. Error %d", GetLastError());
+        msg[wrote] = 0;
+        MessageBoxW(nullptr, msg, L"RunDLL thprac64.dll", MB_ICONERROR);
+        return;
+    }
 
     RunRemoteThread_Impl(hProcess, addr);
 }
