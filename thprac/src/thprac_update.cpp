@@ -1,4 +1,4 @@
-const wchar_t* UPDATE_JSON_URL = L"https://raw.githubusercontent.com/touhouworldcup/thprac/refs/heads/master/thprac_version.json";
+const wchar_t* UPDATE_JSON_URL = L"http://thprac.touhouworldcup.com/update/thprac_version.json";
 #include "wininternal.h"
 
 #include <commctrl.h>
