@@ -60,7 +60,7 @@ LauncherGame gamesAll[ID_TH_MAX - 1] = {
     {
         .id = ID_TH06NC,
         .title = TH06NC_TITLE,
-        .versions = gGameVersions + VER_TH06NC_V1_03A,
+        .versions = gGameVersions + VER_TH06NC_V1_07A,
         .ver_count = 2,
         .steamId = 4659620,
         .shots = THPRAC_GAMEROLL_TH06_SHOTTYPES,

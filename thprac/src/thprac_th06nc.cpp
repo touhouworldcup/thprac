@@ -13,16 +13,13 @@ namespace TH06NC {
     intptr_t startBGM;
 
     AsciiManager* ASCII_MANAGER;
-    GameManager* GAME_MANAGER;
     Player* PLAYER;
     StageBackground* STAGE_BACKGROUND;
-    void* ANM_MANAGER_PTR;
+    void* ANM_MANAGER;
     EnemyManager* ENEMY_MANAGER;
     void* ECL_MANAGER;
     ZUNGui* ZUN_GUI;
     Enemy** BOSS_PTR;
-    MainMenu* MAIN_MENU;
-    Supervisor* SUPERVISOR;
     SaveReplayMenu** SAVE_REPLAY_MENU_PTR;
 
 
@@ -391,7 +388,7 @@ namespace TH06NC {
             Open();
 
             // Adjust rank if changed to/from easy with Ex not selected
-            uint32_t curDifficulty = GAME_MANAGER->difficulty;
+            uint32_t curDifficulty = DIFFICULTY();
             if (mDifficulty != curDifficulty && *mStage != 6) {
                 int rank = *mRank;
 
@@ -462,7 +459,7 @@ namespace TH06NC {
         __declspec(noinline) void RestoreDifficulty() {
             // ensure the game menu's difficulty is restored to what it was
             // when practice started (extra stage sets it to 4)
-            if (mDifficulty != UINT32_MAX) GAME_MANAGER->difficulty = mDifficulty;
+            if (mDifficulty != UINT32_MAX) GAME_MANAGER(difficulty) = mDifficulty;
         }
 
         inline void BossCtrlsReset(const BossSectionData* sectionData = nullptr) {
@@ -516,7 +513,7 @@ namespace TH06NC {
         }
 
         bool SlowdownPrereqs() {
-            return GAME_MANAGER->inReplay && !GAME_MANAGER->pauseState
+            return GAME_MANAGER(inReplay) && !GAME_MANAGER(pauseState)
                 && !(*(uint32_t*)INPUT_ADDR & RPY_SHOOT) // note: unlike shoot, focus is not tracked in the standard input var during replays
                 && (*(uint8_t*)IS_SHIFT_HELD || *(uint8_t*)IS_EITHER_FAR_TRIGGER_HELD);
         }
@@ -564,7 +561,7 @@ namespace TH06NC {
             }
 
             if (BeginOptGroup<TH_GAMEPLAY>()) {
-                bool isSpellActive = GetMemContent(ECL_MANAGER_ADDR) && !GAME_MANAGER->inReplay && *(uint32_t*)SPELLCARD_IS_ACTIVE;
+                bool isSpellActive = GetMemContent(ECL_MANAGER_ADDR) && !GAME_MANAGER(inReplay) && *(uint32_t*)SPELLCARD_IS_ACTIVE;
 
                 ImGui::BeginDisabled(isSpellActive);
                 ImGui::Checkbox(S(TH06NC_SPLIT_PRAC_HISTORY), &splitPracHistory);
@@ -604,8 +601,8 @@ namespace TH06NC {
         void SlowdownTextDraw(Float2* stackPos) {
             if (!SlowdownPrereqs()) return;
 
-            // note: would be nice to also lower the text size for v1.03b and above
-            if (gameVersion == VER_1_03A) *stackPos = { 305.0f, 439.0f };
+            // note: would be nice to also lower the text size for v1.07b and above
+            if (gameVersion == VER_1_07A) *stackPos = { 305.0f, 439.0f };
             else *stackPos = { 300.0f, 444.0f };
 
             float alpha = 150.0f + 52.5f * (sin(slowHeldTime * 0.1f) + 1.0f);
@@ -662,25 +659,26 @@ namespace TH06NC {
             UpdateSize(2);
         }
 
-        uint64_t& GetBooksHistory(uint32_t diff = GAME_MANAGER->difficulty) {
-            SavefileSpellData& spellData = GAME_MANAGER->spellData[118]; // silent selene unused registers (easy-luna diffs)
+        uint64_t& GetBooksHistory(uint32_t diff) {
+            SavefileSpellData& spellData = SPELL_DATA(118); // silent selene unused registers (easy-luna diffs)
             return spellData.spellPracHighScores[diff][shotID];
         }
 
         virtual void OnPreUpdate() override {
             bool isBooksActive = false;
 
-            if (GAME_MANAGER->stage == 4) { // check for Books Attempt & increment attempt/cap
+            if (GAME_MANAGER(stage) == 4) { // check for Books Attempt & increment attempt/cap
+                const uint32_t difficulty = GAME_MANAGER(difficulty);
                 uint32_t timelineTime = (uint32_t)ENEMY_MANAGER->timelineTime.current;
                 isBooksActive = timelineTime >= st4BooksTime && timelineTime < midbossTime[3];
 
                 if (timelineTime == st4BooksTime) { // attempt start
-                    uint32_t& attemptCnt = ((uint32_t*)&GetBooksHistory())[0];
+                    uint32_t& attemptCnt = ((uint32_t*)&GetBooksHistory(difficulty))[0];
                     if (attemptCnt < UINT32_MAX) attemptCnt++;
                     *(uint8_t*)SPELLCARD_CAPTURE_FLAG = 1;
 
                 } else if (timelineTime == midbossTime[3] && *(uint8_t*)SPELLCARD_CAPTURE_FLAG) { // cap
-                    uint32_t& captureCnt = ((uint32_t*)&GetBooksHistory())[1];
+                    uint32_t& captureCnt = ((uint32_t*)&GetBooksHistory(difficulty))[1];
                     if (captureCnt < UINT32_MAX) captureCnt++;
                 }
             }
@@ -691,10 +689,10 @@ namespace TH06NC {
             } else if (*(uint32_t*)SPELLCARD_IS_ACTIVE) {
                 lastSpellID = *(uint32_t*)SPELLCARD_ID;
                 lastSpellTimer = 280;
-            } else if (GAME_MANAGER->inSpellPrac) {
-                lastSpellID = GAME_MANAGER->spellPracSpellNum;
+            } else if (GAME_MANAGER(inSpellPrac)) {
+                lastSpellID = GAME_MANAGER(spellPracSpellNum);
                 lastSpellTimer = 1;
-            } else if (lastSpellTimer && !GAME_MANAGER->pauseState)
+            } else if (lastSpellTimer && !GAME_MANAGER(pauseState))
                 lastSpellTimer--;
 
             if (tracker_open && GetMemContent(ECL_MANAGER_ADDR)) Open();
@@ -711,7 +709,7 @@ namespace TH06NC {
             THAdvOptWnd& options = THAdvOptWnd::singleton();
             ImGui::BeginTable("Tracker Table", 2);
 
-            if (!GAME_MANAGER->inSpellPrac || blockedHits) { // misses
+            if (!GAME_MANAGER(inSpellPrac) || blockedHits) { // misses
                 ImGui::TableNextRow();
 
                 ImGui::TableNextColumn();
@@ -722,7 +720,7 @@ namespace TH06NC {
                 tableLineCnt += 1;
             }
 
-            if (!GAME_MANAGER->inSpellPrac) { // bombs
+            if (!GAME_MANAGER(inSpellPrac)) { // bombs
                 ImGui::TableNextRow();
 
                 ImGui::TableNextColumn();
@@ -735,8 +733,8 @@ namespace TH06NC {
             // spell history + Yellow Bonus & SCB (if in prac)
             if (lastSpellTimer) { // note: we keep spell info on screen for a lil after cap (so history can be updated post-cap)
                 const bool isBooks = lastSpellID == BOOKS_ID;
-                const uint32_t difficulty = GAME_MANAGER->difficulty;
-                const bool isEasySt6 = (difficulty == EASY && GAME_MANAGER->stage == 6); // no allocated spell data
+                const uint32_t difficulty = GAME_MANAGER(difficulty);
+                const bool isEasySt6 = (difficulty == EASY && GAME_MANAGER(stage) == 6); // no allocated spell data
 
                 if (!isEasySt6) { // total history
                     uint32_t captureCnt, attemptCnt;
@@ -747,13 +745,13 @@ namespace TH06NC {
                         captureCnt = booksHistory[1];
 
                     } else {
-                        SavefileSpellData& spellData = GAME_MANAGER->spellData[lastSpellID];
+                        SavefileSpellData& spellData = SPELL_DATA(lastSpellID);
 
-                        if (GAME_MANAGER->inSpellPrac) {
+                        if (GAME_MANAGER(inSpellPrac)) {
                             captureCnt = spellData.spellPracCaptures[difficulty][shotID];
                             attemptCnt = spellData.spellPracAttempts[difficulty][shotID];
 
-                        } else if (GAME_MANAGER->inPracticeMode && options.splitPracHistory) {
+                        } else if (GAME_MANAGER(inPracticeMode) && options.splitPracHistory) {
                             uint32_t unusedDifficulty = difficulty == EXTRA ? EASY : EXTRA;
                             captureCnt = spellData.spellPracCaptures[unusedDifficulty][shotID];
                             attemptCnt = spellData.spellPracAttempts[unusedDifficulty][shotID];
@@ -778,7 +776,7 @@ namespace TH06NC {
                     }
 
                     // session history
-                    if (options.showSessionHistory && !GAME_MANAGER->inReplay && (GAME_MANAGER->inPracticeMode || GAME_MANAGER->inSpellPrac)) {
+                    if (options.showSessionHistory && !GAME_MANAGER(inReplay) && (GAME_MANAGER(inPracticeMode) || GAME_MANAGER(inSpellPrac))) {
                         ImGui::TableNextRow();
 
                         ImGui::TableNextColumn();
@@ -786,7 +784,7 @@ namespace TH06NC {
                         ImGui::TableNextColumn();
 
                         History& seshStartHistory =
-                            (isBooks || GAME_MANAGER->inSpellPrac || options.splitPracHistory)
+                            (isBooks || GAME_MANAGER(inSpellPrac) || options.splitPracHistory)
                             ? seshStartSpellHistory[lastSpellID] : seshStartMainHistory[lastSpellID];
 
                         int32_t seshAttemptCnt = attemptCnt - seshStartHistory.attempts;
@@ -799,7 +797,7 @@ namespace TH06NC {
                     }
                 }
 
-                if ((GAME_MANAGER->inPracticeMode || GAME_MANAGER->inSpellPrac || GAME_MANAGER->inReplay) && !isBooks) {
+                if ((GAME_MANAGER(inPracticeMode) || GAME_MANAGER(inSpellPrac) || GAME_MANAGER(inReplay)) && !isBooks) {
                     bool isSpellActive = *(uint32_t*)SPELLCARD_IS_ACTIVE;
 
                     if (options.showYellowBonus) {
@@ -831,7 +829,7 @@ namespace TH06NC {
                     ImGui::TextUnformatted(S(TH_TRACKER_SCB));
                     ImGui::TableNextColumn();
 
-                    if (*(uint8_t*)SPELLCARD_CAPTURE_FLAG == 0 && !GAME_MANAGER->inSpellPrac) {
+                    if (*(uint8_t*)SPELLCARD_CAPTURE_FLAG == 0 && !GAME_MANAGER(inSpellPrac)) {
                         ImGui::TextUnformatted("Failed");
                     } else if (isSpellActive) {
                         uint32_t scbBase = *(uint32_t*)BASE_SPELL_CARD_BONUS;
@@ -855,14 +853,14 @@ namespace TH06NC {
 
             this->shotID = GAME_MANAGER->GetShotID();
 
-            if (SUPERVISOR->curState == IN_RUN && !GAME_MANAGER->inReplay) { // refresh session start attempt counts
-                const uint32_t difficulty = GAME_MANAGER->difficulty;
+            if (SUPERVISOR(curState) == IN_RUN && !GAME_MANAGER(inReplay)) { // refresh session start attempt counts
+                const uint32_t difficulty = GAME_MANAGER(difficulty);
 
-                if (GAME_MANAGER->inPracticeMode) {
+                if (GAME_MANAGER(inPracticeMode)) {
                     uint32_t unusedDifficulty = (thPracParam.stage == 6) ? EASY : EXTRA; // note: extra difficulty not set yet
 
                     for (uint32_t i = 0; i < BOOKS_ID; i++) {
-                        SavefileSpellData& spellData = GAME_MANAGER->spellData[i];
+                        SavefileSpellData& spellData = SPELL_DATA(i);
                         seshStartMainHistory[i] = { spellData.attemptCount, spellData.captureCount };
 
                         seshStartSpellHistory[i] = {
@@ -874,9 +872,10 @@ namespace TH06NC {
                     uint32_t* booksHistory = (uint32_t*)&GetBooksHistory(difficulty);
                     seshStartSpellHistory[BOOKS_ID] = { booksHistory[0], booksHistory[1] };
 
-                } else if (GAME_MANAGER->inSpellPrac) {
+                } else if (GAME_MANAGER(inSpellPrac)) {
                     for (uint32_t i = 0; i < BOOKS_ID; i++) {
-                        SavefileSpellData& spellData = GAME_MANAGER->spellData[i];
+                        SavefileSpellData& spellData = SPELL_DATA(i);
+
                         seshStartSpellHistory[i] = {
                             spellData.spellPracAttempts[difficulty][shotID],
                             spellData.spellPracCaptures[difficulty][shotID],
@@ -930,12 +929,12 @@ namespace TH06NC {
             bool inMainMenu = (GetMemContent(ECL_MANAGER_ADDR) == 0);
 
             mInvincible();
-            if (inMainMenu || GAME_MANAGER->mode != 1) mInfLives();
+            if (inMainMenu || GAME_MANAGER(mode) != 1) mInfLives();
             mInfBombs();
             mInfPower();
             mTimeLock();
             mAutoBomb();
-            if (inMainMenu || GAME_MANAGER->inPracticeMode) mElBgm();
+            if (inMainMenu || GAME_MANAGER(inPracticeMode)) mElBgm();
         }
 
         GuiHotKeyChord mMenu{ "ModMenuToggle", "BACKSPACE", hotkeys.backspace_menu };
@@ -974,7 +973,7 @@ namespace TH06NC {
             constexpr int32_t midLength[5] = { (24 + 22) * 60, 32 * 60, 0, 40 * 60, (40 + 30) * 60 };
             constexpr int32_t midExtraWait[5] = { 4 * 60, 15 * 60, 0, 10 * 60, 5 * 60 };
 
-            const uint32_t st = GAME_MANAGER->stage - 1;
+            const uint32_t st = GAME_MANAGER(stage) - 1;
             if (st < 5 && st != 2) {
                 const bool bossExists = ZUN_GUI->isBossPresent;
                 const int32_t midStart = midbossTime[st] + (st == 4 ? 2 : 0);
@@ -998,11 +997,11 @@ namespace TH06NC {
             pCtx->Rsi = (uintptr_t)&STAGE_BACKGROUND->timelineTime.current; // frozen boss time makes the pattern act strange; anything that *does* tick works fine
         }),
         EHOOK_HK(ECL_SET_IC1, 2, { // Daiyousei loops 8 times by default and then stops (only thing that sets IC1 in Stage 2)
-            const bool inDaiyousei = (GAME_MANAGER->stage == 2);
+            const bool inDaiyousei = (GAME_MANAGER(stage) == 2);
             *(uint32_t*)pCtx->Rdi = inDaiyousei ? 8 : OG_INS((uint32_t)pCtx->Rax); // don't advance loop
         }),
         EHOOK_HK(ECL_SET_IC0, 2 , { // Rumia midnon leaves after 2 full loops by default
-            const bool inRumiaMidnon = (GAME_MANAGER->stage == 1
+            const bool inRumiaMidnon = (GAME_MANAGER(stage) == 1
                                      && ENEMY_MANAGER->timelineTime.current < (int32_t)bossDlgTime[0]
                                      && !*(uint32_t*)SPELLCARD_IS_ACTIVE);
 
@@ -1022,9 +1021,9 @@ namespace TH06NC {
     public:
         inline static intptr_t storedBGM;
         static bool ShouldKeepBGM() {
-            uint32_t gameState = SUPERVISOR->curState;
+            uint32_t gameState = SUPERVISOR(curState);
 
-            if (!GAME_MANAGER->inPracticeMode) return false;
+            if (!GAME_MANAGER(inPracticeMode)) return false;
             if (gameState != RESTART_END && gameState != RESTART_START) return false;
             if (!thPracParam.mode) return false;
             if (!thPracParam.section && thPracParam.frame < 60) return false;
@@ -1035,7 +1034,7 @@ namespace TH06NC {
 
         HOTKEY_DEFINE_RT(mElBgm, TH_EL_BGM, "F7", VK_F7)
         EHOOK_HK(PAUSE_MENU_BGM_PAUSE, 5, {
-            if (!GAME_MANAGER->inPracticeMode)
+            if (!GAME_MANAGER(inPracticeMode))
                 OG_INS(BGM_PAUSE(pCtx->Rcx, 0));
         }),
         EHOOK_HK(GAME_MGR_END_PAUSE_BGM, 6, {
@@ -1091,8 +1090,8 @@ namespace TH06NC {
     }
 
     void PostStartWarpAdjustments() {
-        *(uint8_t*)((uintptr_t)ZUN_GUI->impl + 0xa24) = 2; // hide stage logo/title
-        *(uint8_t*)((uintptr_t)ZUN_GUI->impl + 0x480 + 0xef) = 255; // show stage HUD illustration
+        ZUN_GUI->impl->mapleStatus = 2; // hide stage logo/title
+        ZUN_GUI->impl->stageIllustration.colorFilter.a = 255; // show stage HUD illustration
 
         // disable iframes
         PLAYER->player_state = 0;
@@ -1100,18 +1099,8 @@ namespace TH06NC {
     }
 
     __declspec(noinline) void THStageWarp(int32_t stage, int32_t portion) {
-        constexpr int32_t d = 45;
-        constexpr int32_t stageWarps[7][9] = {
-            { 0, 594  - d, 1174 - d, 1554 - d, 2282 - d, 4372 - d }, // st1
-            { 0, 894  - d, 3498 - d, 4533 - d }, // st2
-            { 0, 910  - d, 1530 - d, 2622 - d, 3476 + 1, 3898 - d, 5054 - d }, // st3
-            { 0, 1430 - d, 2304 - d, 3378 - d, 4858 - d, 5698 - d, 7380 - d, 8300 - d, 9730 - d }, // st4
-            { 0, 1342 - d, 2252 - d, 3774 - d, 6734 - d }, // st5
-            { 0, 1459 - d }, // st6
-            { 0, 1260 - d, 2560 - d, 3640 - d, 4763 - d, 5893 - d, 7693 - d }, // ex
-        };
-
         int32_t warp = stageWarps[stage][portion - 1];
+
         if (warp) {
             ECLWarp(warp);
             PostStartWarpAdjustments();
@@ -1179,7 +1168,7 @@ namespace TH06NC {
     }
 
     void LoadANMFile(const char* filename, int32_t anmID, int32_t spriteIndexOffset) {
-        LOAD_ANM_FILE(ANM_MANAGER_PTR, anmID, filename, spriteIndexOffset);
+        LOAD_ANM_FILE(ANM_MANAGER, anmID, filename, spriteIndexOffset);
     }
 
     // ECL Patching
@@ -1931,7 +1920,7 @@ namespace TH06NC {
                 ECLSetArgs(ecl, st6bsNon1HealthThreshold, pair{0, -1});
                 ECLMakeIns(ecl, st6bsNon1FirstDelayedIns, 0, BULLET_SOUND, pair{ 0, 25 }); // fix bullet sounds
 
-                if (GAME_MANAGER->difficulty <= NORMAL) {
+                if (GAME_MANAGER(difficulty) <= NORMAL) {
                     ECLMakeIns(ecl, st6bsNon1FirstDelayedIns + BULLET_SOUND.size, 0, CALL, pair{ 0, 61 }); // call sub 61 (non5 for N)
 
                     ECLDisable(ecl, st6bsNNon5ItemDrop);
@@ -2005,8 +1994,8 @@ namespace TH06NC {
                     ECLSkipBossMovement(ecl, 0, spellMove);
                 }
 
-                uintptr_t difficultyVM = GetMemAddr((uintptr_t)ZUN_GUI + 0x38, 0x28e0);
-                ANM_VM_SET_SPRITE(*(uintptr_t*)ANM_MANAGER_PTR, difficultyVM, 0x647);
+                uintptr_t difficultyVM = (uintptr_t)&(ZUN_GUI->impl->difficultyVM);
+                ANM_VM_SET_SPRITE(ANM_MANAGER, difficultyVM, 0x647);
             };
 
             auto ex_adjust_times = [&](uint32_t start, uint32_t end, int32_t skipTo, int32_t startDelay = 0) {
@@ -2366,46 +2355,45 @@ namespace TH06NC {
 
     // Prac Menu UX
     EHOOK_DY(th06nc_skip_prac_mode, MENU_SET_PRAC_STATE, 6, { // subshot select confirm input, writing next state
-        MainMenu* mainMenu = (MainMenu*)pCtx->Rsi;
-
-        if (mainMenu->inPractice) {
-            mainMenu->curState = 0x18; // start prompt state
+        if (MAIN_MENU(inPractice)) {
+            MAIN_MENU(curState) = (uint32_t)MENU_STATE_START_GAME;
             pCtx->Rdx = (uintptr_t)-1; // prevent triggering unwanted interrupts (ty to zero318 for insight)
             THGuiPrac::singleton().OpenMenu();
+            return;
         }
-        else OG_INS(mainMenu->curState = (uint32_t)pCtx->Rdx);
+
+        OG_INS(MAIN_MENU(curState) = (uint32_t)pCtx->Rdx);
     })
 
     EHOOK_DY(th06nc_skip_prac_mode_2, MENU_SET_PRAC_STATE_2, 5, { // after setting -1 interrupts
-        if (pCtx->Rdx == (uintptr_t)-1) pCtx->Rdx = 0x18;
+        if (pCtx->Rdx == (uintptr_t)-1) pCtx->Rdx = MENU_STATE_START_GAME;
     })
 
     EHOOK_DY(th06nc_cancel_prac, MENU_CANCEL_CONFIRM_STATE, 6, { // start prompt back input, writing next state
-        MainMenu* mainMenu = (MainMenu*)pCtx->Rsi;
-
-        if (mainMenu->inPractice) {
+        if (MAIN_MENU(inPractice)) {
             pCtx->Rip = MENU_SET_SUBSHOT_SEL_STATE; // pretend we just exited mode selection
             THGuiPrac::singleton().CloseMenu();
+            return;
         }
-        else OG_INS(pCtx->Rax = *(uint32_t*)(pCtx->Rsi + 0x168cc));
+
+        OG_INS(MAIN_MENU(curState) = (uint32_t)pCtx->Rax);
     })
 
     EHOOK_DY(th06nc_confirm_prac, MENU_SET_CONFIRMED_STATE, 10, { // start prompt confirm input
-        MainMenu* mainMenu = (MainMenu*)pCtx->Rsi;
-
-        if (mainMenu->inPractice) {
+        if (MAIN_MENU(inPractice)) {
             THGuiPrac::singleton().ConfirmMenu();
-            GAME_MANAGER->stage = (uint32_t)thPracParam.stage;
-            SUPERVISOR->curMode = (uint8_t)thPracParam.gameMode;
+            STAGE_NUM() = (uint32_t)thPracParam.stage;
+            SUPERVISOR(curMode) = (uint8_t)thPracParam.gameMode;
         }
-        OG_INS(mainMenu->curState = 0x19);
+
+        OG_INS(MAIN_MENU(curState) = MENU_STATE_POST_START);
     })
 
     EHOOK_DY(th06nc_setup_prac_screen, MENU_LOAD_DIFF_CHECK, 5, { // first check of difficulty upon returning to prac menu
-        MainMenu* mainMenu = (MainMenu*)pCtx->Rsi;
-        if (mainMenu->inPractice) THGuiPrac::singleton().RestoreDifficulty();
+        if (MAIN_MENU(inPractice))
+            THGuiPrac::singleton().RestoreDifficulty();
 
-        OG_INS(pCtx->Rcx = 0xad);
+        OG_INS(pCtx->Rcx = MENU_LOAD_DIFF_CHECK_ECX);
     })
 
     // Core Hooks
@@ -2416,21 +2404,23 @@ namespace TH06NC {
 
     EHOOK_DY(th06nc_render, POST_RENDER_FINISH, 2, { // after post-processing / top-layer ANM render
         GameGuiRender(IMPL_WIN32_DX11);
-        OG_INS(pCtx->Rdi = 0);
+
+        if (gameVersion == VER_1_08)
+             OG_INS(pCtx->Rsi = 0);
+        else OG_INS(pCtx->Rdi = 0);
     })
 
-    EHOOK_DY(th06nc_title_screen_transition, MENU_SET_TITLE_STATE, 7, { // transition to title screen (main menu state 3)
+    EHOOK_DY(th06nc_title_screen_transition, MENU_POST_SET_TITLE_STATE, 3, { // transition to title screen (main menu state 3)
         thPracParam.Reset();
         THGuiPrac::singleton().ClosePracticeScreen();
-        OG_INS(*(uint32_t*)(pCtx->Rsi + 0x168b0) = (uint32_t)pCtx->R10);
+        OG_INS(*(int32_t*)(pCtx->Rsi + 0x30) = 0);
     })
-
 
     EHOOK_DY(th06nc_resolution_change, POST_DIMENSION_CHANGE, 1, { // window dimensions have changed
         ImGui_ImplDX11_InvalidateDeviceObjects();
         Gui::Rescale(16.0f, GetWindowScale());
         ImGui_ImplDX11_CreateDeviceObjects();
-        
+
         ImGui::GetIO().DisplaySize = GetWindowSize();
         THGuiPrac::singleton().RefreshLocale();
         THOverlay::singleton().RefreshLocale();
@@ -2450,23 +2440,23 @@ namespace TH06NC {
         int32_t section = thPracParam.section;
         startBGM = *(int32_t*)BGM_ADDR;
 
-        GAME_MANAGER->curPower = thPracParam.power;
-        GAME_MANAGER->actualScore = GAME_MANAGER->visualScore = thPracParam.score;
-        GAME_MANAGER->stageGraze = GAME_MANAGER->totalGraze = thPracParam.graze;
-        GAME_MANAGER->stagePointItems = GAME_MANAGER->totalPointItems = thPracParam.point;
-        GAME_MANAGER->livesRemaining = thPracParam.life;
-        GAME_MANAGER->bombsRemaining = thPracParam.bomb;
-        GAME_MANAGER->rank = thPracParam.rank;
-        GAME_MANAGER->spellPracSpellNum = 0; // cf. th06nc_bg_fastforward
+        GAME_MANAGER(curPower) = thPracParam.power;
+        GAME_MANAGER(actualScore) = GAME_MANAGER(visualScore) = thPracParam.score;
+        GAME_MANAGER(stageGraze) = GAME_MANAGER(totalGraze) = thPracParam.graze;
+        GAME_MANAGER(stagePointItems) = GAME_MANAGER(totalPointItems) = thPracParam.point;
+        GAME_MANAGER(livesRemaining) = thPracParam.life;
+        GAME_MANAGER(bombsRemaining) = thPracParam.bomb;
+        GAME_MANAGER(rank) = thPracParam.rank;
+        GAME_MANAGER(spellPracSpellNum) = 0; // cf. th06nc_bg_fastforward
 
         if (thPracParam.guaranteeTLB || (section >= TH06NC_TLB1 && section <= TH06NC_TLB3))
-            GAME_MANAGER->spellCapsForTLB = 6;
+            GAME_MANAGER(spellCapsForTLB) = 6;
 
-        if (GAME_MANAGER->difficulty != EXTRA) { // avoid triggering score extends
-            if (thPracParam.score >= 60000000) GAME_MANAGER->scoreExtends = 4;
-            else if (thPracParam.score >= 40000000) GAME_MANAGER->scoreExtends = 3;
-            else if (thPracParam.score >= 20000000) GAME_MANAGER->scoreExtends = 2;
-            else if (thPracParam.score >= 10000000) GAME_MANAGER->scoreExtends = 1;
+        if (GAME_MANAGER(difficulty) != EXTRA) { // avoid triggering score extends
+            if (thPracParam.score >= 60000000) GAME_MANAGER(scoreExtends) = 4;
+            else if (thPracParam.score >= 40000000) GAME_MANAGER(scoreExtends) = 3;
+            else if (thPracParam.score >= 20000000) GAME_MANAGER(scoreExtends) = 2;
+            else if (thPracParam.score >= 10000000) GAME_MANAGER(scoreExtends) = 1;
         }
 
         if (section) THSectionPatch();
@@ -2509,33 +2499,59 @@ namespace TH06NC {
     })
 
     EHOOK_DY(th06nc_bg_fastforward, GAME_MGR_REG_BG_FF_CHECK, 2, { // spell prac check for fast-forwarding stage background
-        constexpr int8_t safeSpellNums[7] = { 2, 9, 24, 37, 84, 103, 121 }; // not fully sure how fast-forwarding works but giving it a spell# it expects makes it use the boss pseudo-interrupt
-        auto stage = thPracParam.stage;
-        auto section = (uint32_t)thPracParam.section;
-        auto frame = (uint32_t)thPracParam.frame;
-
-        if (thPracParam.mode && (section || frame)) {
-            int32_t interrupt = 0;
-
-            if (section) {
-                if (section < 10000 || section - 10000 > mChapterSetup[stage][0]) // section or postmid chapter
-                    interrupt += 1;
-
-                if (section < 10000 && th_sections_bgm[section]) // boss warp
-                    interrupt += 1;
-
-            } else {
-                if (frame > midbossTime[stage] - 10u * 60u) interrupt += 1;
-                if (frame > bossDlgTime[stage] - 10u * 60u) interrupt += 1;
-            }
-
-            if (interrupt) {
-                if (interrupt > 1) GAME_MANAGER->spellPracSpellNum = safeSpellNums[stage]; // boss bg
-                return; // midboss bg, unless boss warp
-            }
+        if (thPracParam.mode && (thPracParam.section || thPracParam.frame)) {
+            pCtx->Rip = GAME_MGR_REG_BG_FF_CHECK_PASS; // trigger fastforward (cf. below hook)
+            return;
         }
 
-        OG_INS(pCtx->Rip = GAME_MGR_REG_BG_FF_CHECK_FAIL); // start bg
+        OG_INS(pCtx->Rip = GAME_MANAGER(inSpellPrac) ? GAME_MGR_REG_BG_FF_CHECK_PASS
+                                                     : GAME_MGR_REG_BG_FF_CHECK_FAIL);
+    })
+
+    EHOOK_DY(th06nc_bg_fastforward_2, BG_FASTFORWARD_FRAME_TEST, 2, { // testing target stage frame before performing fast-forward
+        if (!GAME_MANAGER(inSpellPrac)) { // i.e. triggered above
+            auto section = thPracParam.section;
+            auto stage = thPracParam.stage;
+            uint32_t targetFrame = 0;
+
+            if (section) {
+                if (section > 10000) // stage section
+                    targetFrame = stageWarps[stage][section - 10001];
+
+                else // boss warp
+                    targetFrame = (th_sections_bgm[section] ? bossDlgTime : midbossTime)[stage];
+
+            } else { // frame warping
+                auto frame = thPracParam.frame;
+                if (frame) targetFrame = frame;
+            }
+
+            // counteract timeline / stage background desync
+            // for stages with no post-mid sync section
+            switch (stage) {
+            case 2:
+                if (targetFrame > midbossTime[2]) targetFrame += 2038;
+                break;
+
+            case 5:
+                if (targetFrame >= bossDlgTime[5] && !thPracParam.dlg)
+                    targetFrame += 1480;
+                else if (targetFrame > midbossTime[5])
+                    targetFrame += 1360;
+                else if (section == TH06_ST6_MID2)
+                    targetFrame += 700;
+                else if (targetFrame == midbossTime[5] && !thPracParam.dlg)
+                    targetFrame += 300;
+
+                break;
+
+            default: break;
+            }
+
+            pCtx->Rsi = targetFrame;
+        }
+
+        OG_INS(pCtx->EFlags &= ~(EFLAGS::ZF | EFLAGS::SF));
     })
 
     EHOOK_DY(th06nc_stage_bgm, GAME_MGR_REG_BGM_PICK, 3, { // stage start bgm pick (0x80 = boss, set by spell prac)
@@ -2560,11 +2576,13 @@ namespace TH06NC {
             }
         }
 
-        OG_INS(pCtx->Rdx += pCtx->R15);
+        if (gameVersion == VER_1_08)
+             OG_INS(pCtx->Rdx += pCtx->Rbp);
+        else OG_INS(pCtx->Rdx += pCtx->R15);
     })
 
     EHOOK_DY(th06nc_bgm_title, BGM_NAME_GET_TRANSLATIONS, 7, { // after setting BGM name translation key
-        OG_INS(pCtx->R13 = *(uintptr_t*)((uintptr_t)ZUN_GUI + 0x58));
+        OG_INS(pCtx->R13 = *(uintptr_t*)LOCLIZATION_RELATED_PTR);
         if (!thPracParam.mode) return;
         int32_t section = thPracParam.section;
 
@@ -2589,26 +2607,41 @@ namespace TH06NC {
         OG_INS(*(uint32_t*)(pCtx->Rsp + 0x20) = 0x10101);
     })
 
-    // fix extra prac using wrong/invalid registers
-    // note: [0x9a8, 0x9e0] inclusive should be unused spell prac registers (for Spell #1 on unreachable difficulties)
-    EHOOK_DY(th06nc_practice_high_score_read, PRAC_HIGH_SCORE_READ, 4, { // initializing high score for this practice mode stage/diff/shot/char
-        if (GAME_MANAGER->stage == 6) // game later adds 1 to this for reasons unknown
-            pCtx->Rax = 0x12e + GAME_MANAGER->GetShotID() * 2 + GAME_MANAGER->mode; // [0x12e, 0x135] -> [0x9a8, 0x9e0]
-        else
-            OG_INS(pCtx->Rax = pCtx->Rcx * 3);
+    // fix extra prac using wrong/invalid registers for high scores
+    // we use unused spell prac registers for Spell #1 high scores on unreachable difficulties (easy/normal, hard-only spell)
+    // v108 forced me to dumb this logic down considerably :c
+    EHOOK_DY(th06nc_practice_high_score_read, PRAC_HIGH_SCORE_READ, 7, { // initializing high score for this practice mode stage/diff/shot/char
+        if (GAME_MANAGER(stage) == 6) { // game later adds 1 to this for reasons unknown
+            uint32_t offset = GAME_MANAGER->GetShotID() * 2 + GAME_MANAGER(mode);
+            uint64_t* addr = (uint64_t*)&SPELL_DATA(0).spellPracHighScores + offset;
+            GAME_MANAGER(highScore) = *addr;
+            return;
+        }
+
+        uint64_t highScore = (gameVersion == VER_1_08) ? pCtx->Rax : pCtx->Rcx;
+        OG_INS(GAME_MANAGER(highScore) = highScore);
     })
+
     EHOOK_DY(th06nc_practice_high_score_write, PRAC_HIGH_SCORE_WRITE, 4, { // retrieving practice high score register on run end
-        if (GAME_MANAGER->stage == 7)
-            pCtx->Rax = 0x12e + GAME_MANAGER->GetShotID() * 2 + GAME_MANAGER->mode; // [0x12e, 0x135] -> [0x9a8, 0x9e0]
-        else
-            OG_INS(pCtx->Rax = pCtx->Rcx * 3);
+        if (GAME_MANAGER(stage) == 7) {
+            uint32_t offset = GAME_MANAGER->GetShotID() * 2 + GAME_MANAGER(mode);
+            uintptr_t addr = (uintptr_t)&SPELL_DATA(0).spellPracHighScores + offset * 0x8;
+
+            if (gameVersion == VER_1_08)
+                 OG_INS(pCtx->Rdi = addr - 0xc);
+            else OG_INS(pCtx->Rbx = addr - 0x38);
+            pCtx->Rax = 0;
+            return;
+        }
+
+        OG_INS(pCtx->Rax = pCtx->Rcx * 3);
     })
 
     EHOOK_DY(th06nc_practice_extend_history_1, SPELL_ATTEMPT_CNT_INCR, 4, { // instead of 9999-capped all-shot 16bit registers, we use uncapped shot-separated 32bit free ones
-        SavefileSpellData* spellData = (SavefileSpellData*)pCtx->Rsi;
+        SavefileSpellData* spellData = (SavefileSpellData*)(gameVersion == VER_1_08 ? pCtx->Rbx : pCtx->Rsi);
 
-        if (GAME_MANAGER->inPracticeMode && THAdvOptWnd::singleton().splitPracHistory) {
-            DIFFICULTY cacheDiff = (GAME_MANAGER->difficulty == EXTRA) ? EASY : EXTRA; // select difficulty spell doesn't exist in
+        if (GAME_MANAGER(inPracticeMode) && THAdvOptWnd::singleton().splitPracHistory) {
+            DIFFICULTY cacheDiff = (GAME_MANAGER(difficulty) == EXTRA) ? EASY : EXTRA; // select difficulty spell doesn't exist in
             uint32_t& attempts = spellData->spellPracAttempts[cacheDiff][GAME_MANAGER->GetShotID()];
             if (attempts < UINT32_MAX) ++attempts;
 
@@ -2620,10 +2653,10 @@ namespace TH06NC {
     })
 
     EHOOK_DY(th06nc_practice_extend_history_2, SPELL_CAPTURE_CNT_INCR, 9, { // same as above but for caps
-        SavefileSpellData* spellData = &GAME_MANAGER->spellData[pCtx->R8];
+        SavefileSpellData* spellData = &SPELL_DATA(pCtx->R8);
 
-        if (GAME_MANAGER->inPracticeMode && THAdvOptWnd::singleton().splitPracHistory) {
-            DIFFICULTY cacheDiff = (GAME_MANAGER->difficulty == EXTRA) ? EASY : EXTRA; // select difficulty spell doesn't exist in
+        if (GAME_MANAGER(inPracticeMode) && THAdvOptWnd::singleton().splitPracHistory) {
+            DIFFICULTY cacheDiff = (GAME_MANAGER(difficulty) == EXTRA) ? EASY : EXTRA; // select difficulty spell doesn't exist in
             uint32_t& captures = spellData->spellPracCaptures[cacheDiff][GAME_MANAGER->GetShotID()];
             if (captures < UINT32_MAX) ++captures;
 
@@ -2641,7 +2674,7 @@ namespace TH06NC {
     HOOKSET_ENDDEF()
 
 
-    HOOKSET_DEFINE(THReplayHooks) // Practice Mode Replays (lotta hooks, we're changing how the menus work!)
+    /*HOOKSET_DEFINE(THReplayHooks) // Practice Mode Replays (lotta hooks, we're changing how the menus work!)
     EHOOK_DY(th06nc_practice_game_over, PRAC_GAME_OVER_SET_STATE, 10, { // setting state to go back to main menu on prac game over
         GAME_MANAGER->spellPracEndFlag = true;
         if (!*THOverlay::singleton().mElBgm) BGM_PAUSE(*(int32_t*)BGM_ADDR, 0); // consistency's sake
@@ -2692,15 +2725,15 @@ namespace TH06NC {
 
         } else OG_INS(pCtx->Rdx = 0x2);
     })
-    HOOKSET_ENDDEF()
+    HOOKSET_ENDDEF()*/
 
-    EHOOK_ST(th06nc_prac_exit_replay_save_fix_options, PAUSE_MENU_TICK_END, 1, { // fix option strings on next pause menu tick (they get fucked up fsr)
+    /*EHOOK_ST(th06nc_prac_exit_replay_save_fix_options, PAUSE_MENU_TICK_END, 1, { // fix option strings on next pause menu tick (they get fucked up fsr)
         FETCH_PAUSE_MENU_OPT_STRS(&ASCII_MANAGER->pauseMenu);
         OG_INS(pCtx->Rip = PopHelper(pCtx));
         self->Disable();
-    });
+    });*/
 
-    HOOKSET_DEFINE(THReplayHooks2)
+    /*HOOKSET_DEFINE(THReplayHooks2)
     EHOOK_DY(th06nc_prac_exit_replay_save, SPELL_PRAC_EXIT_RPY_SAVE, 7, { // undo th06nc_return_title_prac when exiting the Save Replay menu
         if (GAME_MANAGER->inPracticeMode && !GAME_MANAGER->inReplay && thPracParam.lastFrame) {
             thPracParam.lastFrame = 0;
@@ -2743,18 +2776,18 @@ namespace TH06NC {
 
         OG_INS(pCtx->Rdx = 0x1);
     })
-    HOOKSET_ENDDEF()
+    HOOKSET_ENDDEF()*/
 
-    EHOOK_ST(th06nc_end_rpy_on_last_frame, GAME_MANAGER_TICK_TIMER, 6, { // runs on tick, so we don't want this enabled unless needed
+    /*EHOOK_ST(th06nc_end_rpy_on_last_frame, GAME_MANAGER_TICK_TIMER, 6, { // runs on tick, so we don't want this enabled unless needed
         OG_INS(GAME_MANAGER->stageTime += 1);
 
         if (GAME_MANAGER->stageTime > thPracParam.lastFrame) {
             SUPERVISOR->curState = REPLAY_MENU_EXIT;
             self->Disable();
         }
-    });
+    });*/
 
-    HOOKSET_DEFINE(THReplayHooks3)
+    /*HOOKSET_DEFINE(THReplayHooks3)
     EHOOK_DY(th06nc_main_replay_sel_show_prac, REPLAY_SEL_FETCH_MODE_STR, 8, { // if prac sentinel set, show "Practice" in main menu replay selection
         if (*(uint8_t*)(pCtx->Rdi + 0x2))
             pCtx->Rax = (uintptr_t)PRAC_STR;
@@ -2786,18 +2819,19 @@ namespace TH06NC {
         else
             OG_INS(pCtx->Rax = *(int64_t*)(pCtx->Rcx + pCtx->R8 * 8 + MODE_STRINGS));
     })
-    HOOKSET_ENDDEF()
-
+    HOOKSET_ENDDEF()*/
 
     HOOKSET_DEFINE(THTrackerHooks) // Tracker hooks
-    EHOOK_DY(th06nc_enter, RUN_START_SET_SCORE, 7, { // run start (including restarts, not including stage transitions)
+    EHOOK_DY(th06nc_enter, RUN_START_SET_POWER, 4, { // run start (including restarts, not including stage transitions)
         THTracker::singleton().Reset();
-        OG_INS(GAME_MANAGER->actualScore = 0);
+        OG_INS(GAME_MANAGER(curPower) = (uint16_t)pCtx->Rax);
     })
 
-    EHOOK_DY(th06nc_count_miss, PLAYER_SET_RESPAWN_STATE, 7, { // on miss confirmed
+    EHOOK_DY(th06nc_count_miss, PLAYER_SET_RESPAWN_STATE, 4, { // on miss confirmed
         THTracker::singleton().CountMiss();
+
         OG_INS(PLAYER->player_state = 0x1);
+        if (gameVersion != VER_1_08) pCtx->Rip = self->addr + 0x7;
     })
 
     EHOOK_DY(th06nc_count_bomb, PLAYER_DECREMENT_BOMBS, 2, { // on bomb
@@ -2819,7 +2853,7 @@ namespace TH06NC {
 
     EHOOK_DY(th06nc_pre_render, POST_DRAW_POWER_TEXT, 7, { // draw our text in a context where AsciiManager vars (& stack?) are as they should be
         THAdvOptWnd::singleton().SlowdownTextDraw((Float2*)(pCtx->Rsp + 0x30));
-        OG_INS(pCtx->R9 = GAME_MANAGER->actualScore);
+        OG_INS(pCtx->R9 = GAME_MANAGER(visualScore));
     })
 
     EHOOK_DY(th06nc_override_vsync, VSYNC_FLAG_SET, 6, { // override vsync flag changes when higher FPS is set (otherwise it'll reset it to 60)
@@ -2834,25 +2868,23 @@ namespace TH06NC {
         // Grab key globals
         ASCII_MANAGER = (AsciiManager*)ASCII_MANAGER_ADDR;
         GAME_MANAGER = (GameManager*)GAME_MANAGER_ADDR;
+        RPY_GAME_MANAGER = (GameManager_v108*)RPY_GAME_MANAGER_ADDR;
         PLAYER = (Player*)PLAYER_ADDR;
         STAGE_BACKGROUND = (StageBackground*)STAGE_BACKGROUND_ADDR;
-        ANM_MANAGER_PTR = (void*)ANM_MANAGER_PTR_ADDR;
+        ANM_MANAGER = *(void**)ANM_MANAGER_PTR_ADDR;
         ENEMY_MANAGER = (EnemyManager*)ENEMY_MANAGER_ADDR;
         ECL_MANAGER = (void*)ECL_MANAGER_ADDR;
         ZUN_GUI = (ZUNGui*)ZUN_GUI_ADDR;
         BOSS_PTR = (Enemy**)BOSS_PTR_ADDR;
         MAIN_MENU = (MainMenu*)MAIN_MENU_ADDR;
         SUPERVISOR = (Supervisor*)SUPERVISOR_ADDR;
-        SAVE_REPLAY_MENU_PTR = (SaveReplayMenu**)SAVE_REPLAY_MENU_PTR_ADDR;
+        //SAVE_REPLAY_MENU_PTR = (SaveReplayMenu**)SAVE_REPLAY_MENU_PTR_ADDR;
 
         // Init
         GameGuiInit(IMPL_WIN32_DX11, D3D_DEVICE_PTR, HWND_PTR,
                     Gui::INGAGME_INPUT_GEN1, INPUT_ADDR, INPUT_PREV_ADDR,
                     EIGTH_FRAME_INPUT_HELD_ADDR, GetWindowScale(), D3D_DEVICE_CONTEXT);
         ImGui::GetIO().DisplaySize = GetWindowSize();
-
-        //TODO (?)
-        //SetDpadHook(0x41D330, 3);
 
         // Gui components creation
         THGuiPrac::singleton();
@@ -2863,14 +2895,14 @@ namespace TH06NC {
         // Hooks
         EnableAllHooksVersion(THMainHooks);
         EnableAllHooksVersion(THPatchHooks);
-        EnableAllHooksVersion(THReplayHooks);
-        EnableAllHooksVersion(THReplayHooks2);
-        EnableAllHooksVersion(THReplayHooks3);
+        //EnableAllHooksVersion(THReplayHooks);
+        //EnableAllHooksVersion(THReplayHooks2);
+        //EnableAllHooksVersion(THReplayHooks3);
         EnableAllHooksVersion(THTrackerHooks);
         EnableAllHooksVersion(THFPSHooks);
         SetupHook(th06nc_trigger_health_interrupt);
-        SetupHook(th06nc_prac_exit_replay_save_fix_options);
-        SetupHook(th06nc_end_rpy_on_last_frame);
+        //SetupHook(th06nc_prac_exit_replay_save_fix_options);
+        //SetupHook(th06nc_end_rpy_on_last_frame);
 
         // Reset thPracParam
         thPracParam.Reset();
@@ -2900,7 +2932,7 @@ namespace TH06NC {
         .addr = STEAM_CONTEXTINIT_IAT,
         .data = PatchBufferImpl(&th06nc_fake_steam_patchbuf, sizeof(th06nc_fake_steam_patchbuf))
     },
-    PATCH_DY(, GET_CONTROLLERTYPE_STEAM, "B801000000C3")
+    PATCH_DY(, GET_CONTROLLERTYPE_STEAM, "B801000000C3") // instantly return 1
     HOOKSET_ENDDEF()
 
     HOOKSET_DEFINE(THInitHook)
@@ -2916,12 +2948,12 @@ namespace TH06NC {
         pCtx->Rax = 0;
         pCtx->Rip = STEAM_INIT_FAILED_RET;
     })
-    EHOOK_DY(th06nc_gui_init_main, GUI_INIT_MAIN, 1, { // main menu ontick (TODO: TEST THIS)
+    EHOOK_DY(th06nc_gui_init_main, GUI_INIT_MAIN, 1, { // main menu ontick
         THGuiCreate();
         self->Disable();
         OG_INS(pCtx->Rip = PopHelper(pCtx));
     })
-    EHOOK_DY(th06nc_gui_init_launch, GUI_INIT_LAUNCH, 1, { // initial loading (d3d creation)
+    EHOOK_DY(th06nc_gui_init_launch, GUI_INIT_LAUNCH, 1, { // initial loading (supervisor initialized)
         THGuiCreate();
         self->Disable();
         OG_INS(pCtx->Rip = PopHelper(pCtx));
@@ -2942,5 +2974,6 @@ void TH06NC_Init(TH06NC::VERSION ver) {
     TH06NC::EnableAllHooksVersion(THInitHook);
 }
 
-void TH06NC_v1_03a_InitReal() { TH06NC_Init(TH06NC::VER_1_03A); }
-void TH06NC_v1_03b_InitReal() { TH06NC_Init(TH06NC::VER_1_03B); }
+void TH06NC_v1_07a_InitReal() { TH06NC_Init(TH06NC::VER_1_07A); }
+void TH06NC_v1_07b_InitReal() { TH06NC_Init(TH06NC::VER_1_07B); }
+void TH06NC_v1_08_InitReal() { TH06NC_Init(TH06NC::VER_1_08); }

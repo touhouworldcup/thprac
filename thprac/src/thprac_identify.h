@@ -183,8 +183,9 @@ extern const unsigned int gKnownGamesCount;
 enum ThVersionArrOffset {
     VER_ALCOSTG,
     VER_TH06,
-    VER_TH06NC_V1_03A,
-    VER_TH06NC_V1_03B,
+    VER_TH06NC_V1_07A,
+    VER_TH06NC_V1_07B,
+    VER_TH06NC_V1_08,
     VER_TH07,
     VER_TH075,
     VER_TH08,
