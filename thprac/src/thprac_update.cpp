@@ -1,4 +1,4 @@
-const wchar_t* UPDATE_JSON_URL = L"https://raw.githubusercontent.com/touhouworldcup/thprac/refs/heads/master/thprac_version.json";
+const wchar_t* UPDATE_JSON_URL = L"http://thprac.touhouworldcup.com/update/thprac_version.json";
 #include "wininternal.h"
 
 #include <commctrl.h>
@@ -67,7 +67,7 @@ unsigned int UpdaterInit() {
     wchar_t user_agent[128] = {};
     _snwprintf(user_agent, 128, L"thprac %u.%u.%u.%u on %s", VER_PARAMS_CUR, windows_version_str());
 
-    hInternet = Imp_InternetOpenW(user_agent, INTERNET_OPEN_TYPE_PRECONFIG, nullptr, nullptr, 0);
+    hInternet = Imp_InternetOpenW(user_agent, INTERNET_OPEN_TYPE_PRECONFIG_WITH_NO_AUTOPROXY, nullptr, nullptr, 0);
     if (!hInternet) {
         log_printf("Update: failed to initialize WinInet, updates will not be checked.\r\n");
         return GetLastError();
@@ -305,9 +305,7 @@ unsigned int WINAPI DownloadFile(DownloadParams* params) {
     return callback(DLCB_COMPLETE, params);
 }
 
-struct DownloadPopupContext {
-    DownloadParams dl;
-    uintptr_t filesize;
+struct DownloadPopupContext : DownloadParams {
     HWND hwnd;
     HBRUSH hBlack;
     HBRUSH hBlue;
@@ -334,7 +332,7 @@ static LRESULT CALLBACK DownloadPopupWndProc(HWND hwnd, UINT msg, WPARAM wParam,
         FillRect(hdc, &wndRect, ctx->hBlack);
         RECT pbRect = { 7, 10, 7, 45 };
         if (ctx->filesize) {
-            pbRect.right += (ctx->dl.out.size() * 338) / ctx->filesize;
+            pbRect.right += (ctx->out.size() * 338) / ctx->filesize;
             FillRect(hdc, &pbRect, ctx->hBlue);
         }
         EndPaint(hwnd, &ps);
@@ -355,14 +353,11 @@ static bool DownloadPopup(HINSTANCE hInstance, const wchar_t* title, const wchar
     AdjustWindowRect(&wndRect, style, FALSE);
     int width = wndRect.right - wndRect.left, height = wndRect.bottom - wndRect.top;
 
-    DownloadPopupContext dl = {
-        .dl = {
-            .url = url,
-            .callback = DownloadPopupCallback,
-        },
-        .hBlack = CreateSolidBrush(RGB(13, 13, 13)),
-        .hBlue = CreateSolidBrush(RGB(51, 153, 255)),
-    };
+    DownloadPopupContext dl;
+    dl.url = url;
+    dl.callback = DownloadPopupCallback;
+    dl.hBlack = CreateSolidBrush(RGB(13, 13, 13));
+    dl.hBlue = CreateSolidBrush(RGB(51, 153, 255));
 
     HWND hwnd = CreateWindowExW(WS_EX_DLGMODALFRAME,
         L"thprac update", title,
@@ -401,9 +396,9 @@ static bool DownloadPopup(HINSTANCE hInstance, const wchar_t* title, const wchar
     DeleteObject(dl.hBlack);
     DeleteObject(dl.hBlue);
 
-    out = std::move(dl.dl.out);
+    out = std::move(dl.out);
 
-    return !dl.dl.abort_signal;
+    return !dl.abort_signal;
 }
 
 static const wchar_t* UPDATE_DIALOG_CHECKING[] = { L"检查更新中", L"Checking for update", L"更新を確認しています" };

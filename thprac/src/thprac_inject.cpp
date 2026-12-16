@@ -28,58 +28,20 @@ DWORD RunRemoteThread_Impl(HANDLE hProcess, uintptr_t addr) {
     return rResult;
 }
 
-DWORD RunRemoteThread_CallDLL(HANDLE hProcess, uintptr_t addr, uintptr_t bits) {
+DWORD RunRemoteThread_CallDLL(DWORD procId, uintptr_t addr, uintptr_t bits) {
     auto dllPath = GetThpracDllForArch(bits);
 
-    // It doesn't really matter if the rundll32.exe matches the architecture of the DLL.
-    // If the architectures mismatch, rundll32 will start another rundll32 that does have
-    // the right architecture. However, handles inherited by rundll32 the first will not
-    // be inherited by rundll32 the second, that's why we should get it right the first time.
-
-    std::wstring_view rundllDir;
-
-#if TH_X86
-    BOOL isWow64Proc = FALSE;
-    IsWow64Process(CurrentProcessHandle, &isWow64Proc);
-    if (isWow64Proc) {
-        if (bits == 64) {
-            rundllDir = L"Sysnative";
-        }
-        else if (bits == 32) {
-            rundllDir = L"System32";            
-        }
-    }
-    else if(bits == 32) {
-        rundllDir = L"System32";
-    }
-#elif TH_X64
-    if (bits == 64) {
-        rundllDir = L"System32";
-    }
-    else if (bits == 32) {
-        rundllDir = L"SysWOW64";
-    }
-#endif
-    
-    int wrote = 0;
-
-    std::wstring_view rundllPath_format = L"%s\\%s\\rundll32.exe";
-    auto rundllPath_format_len = rundllPath_format.length() + rundllDir.length() + t_strlen(Kuser_Shared_Data->NtSystemRoot);
-    VLA(wchar_t, rundllPath, rundllPath_format_len);
-    wrote = _snwprintf(rundllPath, rundllPath_format_len, rundllPath_format.data(), Kuser_Shared_Data->NtSystemRoot, rundllDir);
-    rundllPath[wrote] = 0;
-
-    auto cmdFormat = L"\"%s\" \"%s\",thprac_rundll_inject_helper_internal %" PRIXPTR " %" PRIXPTR;
+    auto cmdFormat = L"rundll32 \"%s\",thprac_rundll_inject_helper_internal %" PRIu32 " %" PRIXPTR;
 
     auto cmdLen = t_strlen(cmdFormat) + g_Dll32Path.length() + 64;
     VLA(wchar_t, cmd, cmdLen);
-    wrote = _snwprintf(cmd, cmdLen - 1, cmdFormat, rundllPath, dllPath.data(), hProcess, addr);
+    int wrote = _snwprintf(cmd, cmdLen - 1, cmdFormat, dllPath.data(), procId, addr);
     cmd[wrote] = 0;
 
     STARTUPINFOW si = { .cb = sizeof(si) };
     PROCESS_INFORMATION pi = {};
 
-    CreateProcessW(rundllPath, cmd, nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi);
+    CreateProcessW(nullptr, cmd, nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi);
     WaitForSingleObject(pi.hProcess, INFINITE);
 
     CloseHandle(pi.hThread);
@@ -90,16 +52,16 @@ DWORD RunRemoteThread_CallDLL(HANDLE hProcess, uintptr_t addr, uintptr_t bits) {
     return 0;
 }
 
-DWORD RunRemoteThread(HANDLE hProcess, uintptr_t addr, uintptr_t bits) {
+static DWORD RunRemoteThread(HANDLE hProcess, DWORD procId, uintptr_t addr, uintptr_t bits) {
     switch (bits) {
 #if TH_X64
     case 32:
-        return RunRemoteThread_CallDLL(hProcess, addr, 32);
+        return RunRemoteThread_CallDLL(procId, addr, 32);
     case 64:
         return RunRemoteThread_Impl(hProcess, addr);
 #elif TH_X86
     case 64:
-        return RunRemoteThread_CallDLL(hProcess, addr, 64);
+        return RunRemoteThread_CallDLL(procId, addr, 64);
     case 32:
         return RunRemoteThread_Impl(hProcess, addr);
 #endif
@@ -165,7 +127,7 @@ static uint8_t inject_shellcode_64[] = {
 static_assert(sizeof(inject_shellcode_32) == sizeof(RemoteParam32::shellcode));
 static_assert(sizeof(inject_shellcode_64) == sizeof(RemoteParam64::shellcode));
 
-static bool LoadThpracDll(HANDLE hProcess, uint32_t flags, size_t bits) {
+static bool LoadThpracDll(HANDLE hProcess, DWORD procId, uint32_t flags, size_t bits) {
     SIZE_T byteRet;
 
     uintptr_t rBufAddr = 0;
@@ -190,7 +152,7 @@ static bool LoadThpracDll(HANDLE hProcess, uint32_t flags, size_t bits) {
         WriteProcessMemory(hProcess, (LPVOID)rBufAddr, &buf, sizeof(RemoteParam32), &byteRet);
         WriteProcessMemory(hProcess, (LPVOID)(rBufAddr + offsetof(RemoteParam32, dllPath)), dllPath.data(), dllPath.length() * sizeof(wchar_t), &byteRet);
 
-        RunRemoteThread(hProcess, rBufAddr, 32);
+        RunRemoteThread(hProcess, procId, rBufAddr, 32);
     }
 
     if (bits == 64) {
@@ -201,7 +163,7 @@ static bool LoadThpracDll(HANDLE hProcess, uint32_t flags, size_t bits) {
         WriteProcessMemory(hProcess, (LPVOID)rBufAddr, &buf, sizeof(RemoteParam64), &byteRet);
         WriteProcessMemory(hProcess, (LPVOID)(rBufAddr + offsetof(RemoteParam64, dllPath)), dllPath.data(), dllPath.length() * sizeof(wchar_t), &byteRet);
 
-        RunRemoteThread(hProcess, rBufAddr, 64);
+        RunRemoteThread(hProcess, procId, rBufAddr, 64);
     }
 
     rBufSize = 0;
@@ -331,7 +293,7 @@ const THGameVersion* CheckOngoingGameByPID(DWORD pid, uint64_t* pOutBase, HANDLE
 
     auto hProc = OpenProcess(
         PROCESS_QUERY_INFORMATION | PROCESS_CREATE_THREAD | PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE,
-        TRUE, pid);
+        FALSE, pid);
     if (!hProc)
         return nullptr;
 
@@ -365,7 +327,7 @@ bool ApplyToProcById(DWORD pid) {
     HANDLE hProc;
     auto* sig = CheckOngoingGameByPID(pid, &base, &hProc);
     if (sig) {
-        LoadThpracDll(hProc, RUN_FLAG_THPRAC, sig->get_bits());
+        LoadThpracDll(hProc, pid, RUN_FLAG_THPRAC, sig->get_bits());
     }
     else {
         return false;
@@ -395,7 +357,7 @@ bool FindAndAttach(bool prompt_if_no_game, bool prompt_if_yes_game, THGameID gam
                 return false;
             }
         }
-        if (LoadThpracDll(hProc, RUN_FLAG_THPRAC, gameSig->get_bits())) {
+        if (LoadThpracDll(hProc, (DWORD)proc->UniqueProcessId, RUN_FLAG_THPRAC, gameSig->get_bits())) {
             if (prompt_if_yes_game) {
                 hasPrompted = true;
                 log_mbox(0, MB_ICONASTERISK | MB_OK, S(THPRAC_PR_COMPLETE), S(THPRAC_PR_INFO_ATTACHED));
@@ -469,20 +431,19 @@ bool RunGame(const wchar_t* exeFn, wchar_t* cmdLine, uint32_t flags, uintptr_t b
 
     std::wstring exeDir;
     
-    SECURITY_ATTRIBUTES secAttrs = { .nLength = sizeof(secAttrs), .bInheritHandle = TRUE };
     if (file_spec) {
         exeDir = std::wstring(exeFn, file_spec);
-        ret = CreateProcessW(exeFn, cmdLine, &secAttrs, nullptr, FALSE, CREATE_SUSPENDED, nullptr, exeDir.c_str(), &si, &pi);
+        ret = CreateProcessW(exeFn, cmdLine, nullptr, nullptr, FALSE, CREATE_SUSPENDED, nullptr, exeDir.c_str(), &si, &pi);
     }
     else {
-        ret = CreateProcessW(exeFn, cmdLine, &secAttrs, nullptr, FALSE, CREATE_SUSPENDED, nullptr, nullptr, &si, &pi);
+        ret = CreateProcessW(exeFn, cmdLine, nullptr, nullptr, FALSE, CREATE_SUSPENDED, nullptr, nullptr, &si, &pi);
     }
 
     if (!ret) {
         return false;
     }
 
-    bool res = LoadThpracDll(pi.hProcess, flags, bits);
+    bool res = LoadThpracDll(pi.hProcess, pi.dwProcessId, flags, bits);
     ResumeThread(pi.hThread);
 
     // TODO: determine if these should be returned

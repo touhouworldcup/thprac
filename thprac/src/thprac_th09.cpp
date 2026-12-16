@@ -126,7 +126,7 @@ namespace TH09 {
                 ImGui::SliderFloat("", gauge, 0, 400, _p);
                 ImGui::SameLine(0, style.ItemInnerSpacing.x);
                 if (ImGui::Button("-", ImVec2(bsize, bsize)) && *gauge > 0) {
-                    *gauge = (float)RoundDown((int)*gauge, 100);
+                    *gauge = (float)RoundDown((int)*gauge - 1, 100);
                 }
                 ImGui::SameLine(0, style.ItemInnerSpacing.x);
                 if (ImGui::Button("+", ImVec2(bsize, bsize)) && *gauge < 400) {
