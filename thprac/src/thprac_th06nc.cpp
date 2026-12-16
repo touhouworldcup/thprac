@@ -2960,7 +2960,7 @@ namespace TH06NC {
 
 
     static std::string_view steam_lang_get(std::string_view acf) {
-        for (std::string_view key : {"\"MountedConfig\"", "\"language\""}) {
+        for (std::string_view key : {"\"UserConfig\"", "\"language\""}) {
             auto pos = acf.find(key);
             if (pos == acf.npos) return {};
             acf.remove_prefix(pos + key.size());
