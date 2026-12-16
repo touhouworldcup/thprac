@@ -51,6 +51,7 @@ namespace TH06NC {
     X(POST_ON_TICK,              0x3bf59,   0x3d7d9,   0x268f4)  \
     X(BGM_NAME_GET_TRANSLATIONS, 0x3e655,   0x3ff35,   0x78d56)  \
     X(BGM_NAME_LOAD,             0x3e74a,   0x4002a,   0x78e43)  \
+    X(TLB_CHALLENGE_MODE_CHECK,  0x3fa3c,   0x4131c,   0x79eeb)  \
     X(SET_RETURN_TO_MENU_STATE,  0x3fb9e,   0x4147e,   0x0)      \
     X(SET_STG_TRANSITION_STATE,  0x3fbcb,   0x414ab,   0x0)      \
     X(POST_DRAW_POWER_TEXT,      0x413c0,   0x42ca0,   0xa70c3)  \
@@ -127,6 +128,7 @@ namespace TH06NC {
     X(PAUSE_MENU_POST_RETURN_TITLE,  0xa7cc,   0xaefc,   0x0)     \
     X(GAME_MGR_REG_BG_FF_CHECK_PASS, 0x3b4b7,  0x3cd37,  0x76fc9) \
     X(GAME_MGR_REG_BG_FF_CHECK_FAIL, 0x3b4bc,  0x3cd3c,  0x77080) \
+    X(TLB_CHALLENGE_MODE_CHECK_PASS, 0x3fa4b,  0x4132b,  0x79efa) \
     X(REPLAY_FASTFORWARD_LOOP_CNT,   0x45de1,  0x3d95e,  0x2a104) \
     X(MENU_SET_SUBSHOT_SEL_STATE,    0x4be03,  0x4d563,  0x3002a) \
     X(STEAM_INIT_FAILED_RET,         0x678ec,  0x68ffb,  0x4c7eb) \
@@ -456,10 +458,10 @@ namespace TH06NC {
     };
 
     struct GameManager {
-        uint32_t deaths;            // 0x0
-        uint32_t bombsUsed;         // 0x4
-        uint32_t spellCaps;         // 0x8
-        uint32_t spellCapsForTLB;   // 0xc
+        int32_t deaths;             // 0x0
+        int32_t bombsUsed;          // 0x4
+        int32_t spellCaps;          // 0x8
+        int32_t spellCapsForTLB;    // 0xc
         float __holds_236;          // 0x10
         float __holds_16;           // 0x14
         float playfieldWidth;       // 0x18

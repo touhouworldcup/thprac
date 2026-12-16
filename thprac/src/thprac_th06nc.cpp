@@ -2671,6 +2671,13 @@ namespace TH06NC {
         if (pCtx->Rcx)
             OG_INS(*(uint32_t*)(pCtx->Rcx + 0xf70) = (uint32_t)pCtx->Rax);
     })
+
+    EHOOK_DY(th06nc_challenge_guarantee_tlb, TLB_CHALLENGE_MODE_CHECK, 2, {
+        if (thPracParam.mode && thPracParam.guaranteeTLB)
+            pCtx->Rip = TLB_CHALLENGE_MODE_CHECK_PASS;
+
+        OG_INS(if (GAME_MANAGER(mode) == 0) pCtx->Rip = TLB_CHALLENGE_MODE_CHECK_PASS);
+    })
     HOOKSET_ENDDEF()
 
 
