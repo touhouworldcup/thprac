@@ -2994,6 +2994,13 @@ namespace TH06NC {
 
         pCtx->Rax = LANG_CODE_ADDR;
         pCtx->Rip = STEAM_INIT_SET_LANGUAGE;
+
+        if (gameVersion == VER_1_08) {
+            // v1.08 uses RDI as a shorthand for 0 in this function
+            // (there's a `xor edi, edi` in code that gets skipped)
+            *(uintptr_t*)(pCtx->Rsp + 0x20) = pCtx->Rdi;
+            pCtx->Rdi = 0;
+        }
     })
     EHOOK_DY(th06nc_gui_init_main, GUI_INIT_MAIN, 1, { // main menu ontick
         THGuiCreate();
