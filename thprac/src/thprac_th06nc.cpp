@@ -477,6 +477,7 @@ namespace TH06NC {
         const ImVec2 rootChildSize = ImVec2(0.0f, 0.0f);
         uint64_t slowHeldTime = 0;
         adv_opt_ctx mOptCtx;
+        bool userVsyncFlag;
 
         THAdvOptWnd() noexcept {
             SetFade(0.8f, 0.2f);
@@ -495,10 +496,18 @@ namespace TH06NC {
         void FpsSet(double fps) {
             LARGE_INTEGER freq;
             QueryPerformanceFrequency(&freq);
-            uint64_t fpsConstant = (uint64_t)(((double)freq.QuadPart / fps) + 0.5);
+            const uint64_t fpsConstant = (uint64_t)(((double)freq.QuadPart / fps) + 0.5);
+            const bool disableVsync = (fps != 60.0);
+
+            if (disableVsync && *(uint64_t*)FPS_LIMITER_CONSTANT == 166667)
+                userVsyncFlag = *(uint32_t*)VSYNC_FLAG;
+
+            if (disableVsync || !userVsyncFlag) {
+                *(uint32_t*)VSYNC_FLAG = disableVsync;
+                SUPERVISOR(vSyncSetting) = !disableVsync;
+            }
 
             *(uint64_t*)FPS_LIMITER_CONSTANT = fpsConstant;
-            *(uint32_t*)VSYNC_FLAG = (fps != 60.0);
         }
 
         void ReplayFastFpsSet(uint8_t mult) {
@@ -2864,7 +2873,14 @@ namespace TH06NC {
     })
 
     EHOOK_DY(th06nc_override_vsync, VSYNC_FLAG_SET, 6, { // override vsync flag changes when higher FPS is set (otherwise it'll reset it to 60)
-        *(uint32_t*)VSYNC_FLAG = (*(uint64_t*)FPS_LIMITER_CONSTANT == 166667 ? (uint32_t)pCtx->Rax : 1);
+        if (*(uint64_t*)FPS_LIMITER_CONSTANT != 166667) {
+            log_mboxf(NULL, MB_ICONINFORMATION, S(TH06NC_VSYNC_UNCHANGED), S(TH06NC_VSYNC_UNCHANGED_DESC));
+            *(uint32_t*)VSYNC_FLAG = 1;
+            SUPERVISOR(vSyncSetting) = 0;
+            return;
+        }
+
+        OG_INS(*(uint32_t*)VSYNC_FLAG = (uint32_t)pCtx->Rax);
     })
     HOOKSET_ENDDEF()
 

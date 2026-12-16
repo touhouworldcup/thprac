@@ -1805,7 +1805,9 @@
         "トラッカーを開いている間、ゲーム内では通常スペル終了時にのみ行われる弾消しボーナスの計算を毎フレームシミュレートします。これにより、無視できる程度のオーバーヘッドが発生する場合があります。\nなお、弾消しボーナスとSCBは練習モード、スペルプラクティス、リプレイでのみ表示されます。"
       ],
       "TH06NC_TRACKER_SHOW_HISTORY": [ "在追踪表中显示历史", "Show history in in-game tracker", "戦歴をトラッカーに表示" ],
-      "TH06NC_TRACKER_SHOW_SESSION": [ "在追踪表中显示当前历史", "Show session history in in-game tracker", "直近戦歴をトラッカーに表示" ]
+      "TH06NC_TRACKER_SHOW_SESSION": [ "在追踪表中显示当前历史", "Show session history in in-game tracker", "直近戦歴をトラッカーに表示" ],
+      "TH06NC_VSYNC_UNCHANGED": [ "垂直同步未更改", "VSync Unchanged", "垂直同期は変更されませんでした" ],
+      "TH06NC_VSYNC_UNCHANGED_DESC": [ "由于FPS调整处于启用状态，垂直同步设置未更改。", "VSync setting was not changed due to active FPS Adjustment.", "FPS調整が有効なため、垂直同期の設定は変更されませんでした。" ]
     },
 
     "sections": {

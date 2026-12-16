@@ -771,12 +771,16 @@ namespace TH06NC {
         SupervisorState curState; // 0x42c
         char __unknown430[0x1b];  // 0x430
         uint8_t curMode;          // 0x44b
+        char __unknown44c[0x48];  // 0x44c
+        uint8_t vSyncSetting;     // 0x494
     };
 
     struct Supervisor_v108 : Supervisor {
         SupervisorState curState; // 0x1e0
         char __unknown1e4[0x1b];  // 0x1e4
         uint8_t curMode;          // 0x1ff
+        char __unknown200[0x48];  // 0x200
+        uint8_t vSyncSetting;     // 0x248
     };
 
     Supervisor* SUPERVISOR;
@@ -794,9 +798,11 @@ namespace TH06NC {
     }())
 
     static_assert(offsetof(Supervisor_v107, curState) == 0x42c);
-    static_assert(offsetof(Supervisor_v107, curMode)  == 0x44b);
+    static_assert(offsetof(Supervisor_v107, curMode) == 0x44b);
+    static_assert(offsetof(Supervisor_v107, vSyncSetting) == 0x494);
     static_assert(offsetof(Supervisor_v108, curState) == 0x1e0);
-    static_assert(offsetof(Supervisor_v108, curMode)  == 0x1ff);
+    static_assert(offsetof(Supervisor_v108, curMode) == 0x1ff);
+    static_assert(offsetof(Supervisor_v108, vSyncSetting) == 0x248);
 
     struct MainMenu {
         char __unknown0[0x168b0];  // 0x0
