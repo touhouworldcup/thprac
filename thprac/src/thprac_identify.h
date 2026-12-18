@@ -186,6 +186,7 @@ enum ThVersionArrOffset {
     VER_TH06NC_V1_07A,
     VER_TH06NC_V1_07B,
     VER_TH06NC_V1_08,
+    VER_TH06NC_V1_09,
     VER_TH07,
     VER_TH075,
     VER_TH08,

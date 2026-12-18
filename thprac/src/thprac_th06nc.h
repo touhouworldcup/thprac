@@ -131,9 +131,9 @@ namespace TH06NC {
     X(TLB_CHALLENGE_MODE_CHECK_PASS, 0x3fa4b,  0x4132b,  0x79efa) \
     X(REPLAY_FASTFORWARD_LOOP_CNT,   0x45de1,  0x3d95e,  0x2a104) \
     X(MENU_SET_SUBSHOT_SEL_STATE,    0x4be03,  0x4d563,  0x3002a) \
+    X(STEAM_INIT_SET_LANGUAGE,       0x679c4,  0x690d3,  0x4c8c3) \
     X(BOMB_INPUT_CHECK_PASS,         0x68a11,  0x6a121,  0x848be) \
     X(BOMB_INPUT_CHECK_FAIL,         0x68ad2,  0x6a1e2,  0x84967) \
-    X(STEAM_INIT_SET_LANGUAGE,       0x679C4,  0x690D3,  0x4C8C3) \
 
 #define IS_VAR(name, ...) uintptr_t name;
     INST_LIST(IS_VAR)

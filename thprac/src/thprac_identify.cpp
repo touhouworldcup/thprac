@@ -25,6 +25,7 @@ TH_INIT_FUNC_32_DECL(TH06Init);
 TH_INIT_FUNC_64_DECL(TH06NC_v1_07a_Init);
 TH_INIT_FUNC_64_DECL(TH06NC_v1_07b_Init);
 TH_INIT_FUNC_64_DECL(TH06NC_v1_08_Init);
+TH_INIT_FUNC_64_DECL(TH06NC_v1_09_Init);
 TH_INIT_FUNC_32_DECL(TH07Init);
 TH_INIT_FUNC_32_DECL(TH08Init);
 TH_INIT_FUNC_32_DECL(TH09Init);
@@ -103,6 +104,17 @@ constexpr const THGameVersion gGameVersions[] = {
         .has_oilp = false,
         .exeInfo = {
             .timeStamp = 0x6b1910db,
+            .textSize = 0x33ee00,
+        },
+        .oepCode = { 0xc209, 0x6aae, 0x38ab, 0x4442, 0x0d45, 0x82c5, 0xae6f, 0xb632, 0xb6b6, 0x8686 },
+    },
+    {
+        .gameId = ID_TH06NC,
+        .initFunc = TH_INIT_FUNC_64(TH06NC_v1_09_Init),
+        .has_vpatch = false,
+        .has_oilp = false,
+        .exeInfo = {
+            .timeStamp = 0x6b225dd1,
             .textSize = 0x33ee00,
         },
         .oepCode = { 0xc209, 0x6aae, 0x38ab, 0x4442, 0x0d45, 0x82c5, 0xae6f, 0xb632, 0xb6b6, 0x8686 },
@@ -444,6 +456,7 @@ static_assert(gGameVersions[VER_TH06].gameId == ID_TH06);
 static_assert(gGameVersions[VER_TH06NC_V1_07A].gameId == ID_TH06NC);
 static_assert(gGameVersions[VER_TH06NC_V1_07B].gameId == ID_TH06NC);
 static_assert(gGameVersions[VER_TH06NC_V1_08].gameId == ID_TH06NC);
+static_assert(gGameVersions[VER_TH06NC_V1_09].gameId == ID_TH06NC);
 static_assert(gGameVersions[VER_TH07].gameId == ID_TH07);
 static_assert(gGameVersions[VER_TH075].gameId == ID_TH075);
 static_assert(gGameVersions[VER_TH08].gameId == ID_TH08);
@@ -510,6 +523,10 @@ const THKnownGame gKnownGames[] = {
         TYPE_ORIGINAL,
         { 0xfde3fbc3, 0x7e37537d,
             0x4fd8d9d3, 0x32edf86f } },
+    { gGameVersions + VER_TH06NC_V1_09,
+        TYPE_ORIGINAL,
+        { 0xc63a7331, 0x9e1897a1,
+            0xf446af0f, 0xbfc6503f } },
     { gGameVersions + VER_TH07,
         TYPE_ORIGINAL,
         { 0xd69a5df6, 0x4a78f383,

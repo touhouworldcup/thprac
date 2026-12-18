@@ -2958,7 +2958,6 @@ namespace TH06NC {
     PATCH_DY(, GET_CONTROLLERTYPE_STEAM, "B801000000C3") // instantly return 1
     HOOKSET_ENDDEF()
 
-
     static std::string_view steam_lang_get(std::string_view acf) {
         for (std::string_view key : {"\"UserConfig\"", "\"language\""}) {
             auto pos = acf.find(key);
@@ -3031,3 +3030,4 @@ void TH06NC_Init(TH06NC::VERSION ver) {
 void TH06NC_v1_07a_InitReal() { TH06NC_Init(TH06NC::VER_1_07A); }
 void TH06NC_v1_07b_InitReal() { TH06NC_Init(TH06NC::VER_1_07B); }
 void TH06NC_v1_08_InitReal() { TH06NC_Init(TH06NC::VER_1_08); }
+void TH06NC_v1_09_InitReal() { TH06NC_Init(TH06NC::VER_1_08); }
