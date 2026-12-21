@@ -8559,6 +8559,7 @@
       "TH17_GOAST_WOLF": [ "狼", "Wolf", "オオカミ" ],
       "TH17_GOAST_OTTER": [ "獭", "Otter", "カワウソ" ],
       "TH17_GOAST_EAGLE": [ "鹰", "Eagle", "オオワシ" ],
+      "TH17_GOAST_RANDOM": [ "随机", "Random", "ランダム" ],
       "TH17_GOAST_WOLF_STATIC": [ "狼（不变色）", "Wolf (static)", "オオカミ（固定）" ],
       "TH17_GOAST_OTTER_STATIC": [ "獭（不变色）", "Otter (static)", "カワウソ（固定）" ],
       "TH17_GOAST_EAGLE_STATIC": [ "鹰（不变色）", "Eagle (static)", "オオワシ（固定）" ],
@@ -9091,7 +9092,8 @@
         "TH17_GOAST_3CHICK",
         "TH17_GOAST_WOLF",
         "TH17_GOAST_OTTER",
-        "TH17_GOAST_EAGLE"
+        "TH17_GOAST_EAGLE",
+        "TH17_GOAST_RANDOM"
       ],
       "TH17_SPELL_5PHASE": [
         "TH_P1",
