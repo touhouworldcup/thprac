@@ -2465,8 +2465,16 @@ namespace TH17 {
                 if (adv_opt.mGoastAngleRandom) {
                     ang = asm_call<0x402880, Thiscall, float>(0x4B7668) * std::numbers::pi_v<float>;
                 }
-
-                SpawnToken(adv_opt.mSelectedGoast, stgFramePos, ang);
+                auto goast = adv_opt.mSelectedGoast;
+                if (goast == 18) { // random
+                    constexpr size_t choices[] = {
+                        15, // wolf
+                        16, // otter
+                        17  // eagle
+                    };
+                    goast = choices[rand_range(elementsof(choices))];
+                }
+                SpawnToken(goast, stgFramePos, ang);                
             }
         }
     })
