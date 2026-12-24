@@ -91,6 +91,7 @@ namespace TH06NC {
     X(VSYNC_FLAG_SET,            0x982a7,   0x9a017,   0xe3037)  \
     X(POST_RENDER_FINISH,        0x259b9a,  0x25baaa,  0x2ac07a) \
     X(STEAM_CONTEXTINIT_IAT,     0x2c0630,  0x2f5428,  0x340440) \
+    X(STEAM_INIT_POST_REG_SAVE,  0x67905,   0x69014,   0x4C804)  \
 
 #define HK_ENUM(name, ...) name,
     enum HOOKS { HOOK_LIST(HK_ENUM) };
@@ -131,7 +132,6 @@ namespace TH06NC {
     X(TLB_CHALLENGE_MODE_CHECK_PASS, 0x3fa4b,  0x4132b,  0x79efa) \
     X(REPLAY_FASTFORWARD_LOOP_CNT,   0x45de1,  0x3d95e,  0x2a104) \
     X(MENU_SET_SUBSHOT_SEL_STATE,    0x4be03,  0x4d563,  0x3002a) \
-    X(STEAM_INIT_SET_LANGUAGE,       0x679c4,  0x690d3,  0x4c8c3) \
     X(BOMB_INPUT_CHECK_PASS,         0x68a11,  0x6a121,  0x848be) \
     X(BOMB_INPUT_CHECK_FAIL,         0x68ad2,  0x6a1e2,  0x84967) \
 

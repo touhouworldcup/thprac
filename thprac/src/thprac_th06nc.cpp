@@ -2956,6 +2956,11 @@ namespace TH06NC {
         .data = PatchBufferImpl(&th06nc_fake_steam_patchbuf, sizeof(th06nc_fake_steam_patchbuf))
     },
     PATCH_DY(, GET_CONTROLLERTYPE_STEAM, "B801000000C3") // instantly return 1
+
+    // Skip over other Steam initialization stuff and go straight to language checking.
+    // Yes, this instruction can be exactly the same in every version.
+    PATCH_DY(th06nc_steam_skip_to_lang, STEAM_INIT_POST_REG_SAVE, "31FFE9B800000090")
+            
     HOOKSET_ENDDEF()
 
     static std::string_view steam_lang_get(std::string_view acf) {
@@ -2981,7 +2986,7 @@ namespace TH06NC {
             // Copy into some buffer that we know will live long enough that the game
             // will be able to perform it's strcmp checks on. The buffer into which the
             // real language code will later be stored in just so happens to be perfect.
-            // if the language code is more than 16 chars long, it's not valid anyways,
+            // If the language code is more than 16 chars long, it's not valid anyways,
             // and the original game will fall back on English if it gets an empty string.
             memcpy(((std_string*)LANG_CODE_ADDR)->_Bx._Buf, lang.data(), lang.length());
         }
@@ -2992,14 +2997,11 @@ namespace TH06NC {
         EnableAllHooksVersion(THFakeSteamHook);
 
         pCtx->Rax = LANG_CODE_ADDR;
-        pCtx->Rip = STEAM_INIT_SET_LANGUAGE;
-
-        if (gameVersion == VER_1_08) {
-            // v1.08 uses RDI as a shorthand for 0 in this function
-            // (there's a `xor edi, edi` in code that gets skipped)
-            *(uintptr_t*)(pCtx->Rsp + 0x20) = pCtx->Rdi;
-            pCtx->Rdi = 0;
-        }
+        
+        // Since this hook is always placed after a short jump that 
+        // gets taken if Steam initialization succeeds, this line will
+        // set the instruction pointer to the place the jump would go.
+        pCtx->Rip = self->addr + *(uint8_t*)(self->addr - 1);
     })
     EHOOK_DY(th06nc_gui_init_main, GUI_INIT_MAIN, 1, { // main menu ontick
         THGuiCreate();
